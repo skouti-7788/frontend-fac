@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "./providers";
+import AppShell from "./app-shell";
+import { ProductCatalogProvider } from "./use-product-catalog";
+import { InvoiceDraftProvider } from "./invoice-draft";
+
+function RedirectingScreen({ destination }: { destination: string }) {
+  return (
+    <main
+      className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4"
+      aria-busy="true"
+    >
+      <p
+        className="text-sm text-[var(--muted)]"
+        role="status"
+        aria-live="polite"
+      >
+        {destination === "/login"
+          ? "Redirection vers la connexion…"
+          : "Redirection vers l’accueil…"}
+      </p>
+    </main>
+  );
+}
+
+export default function AuthGuard({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const normalizedPathname =
+    pathname === "/" ? pathname : pathname.replace(/\/+$/, "") || "/";
+  const isPublicRoute =
+    normalizedPathname === "/login" || normalizedPathname === "/register";
+  const redirectTo = isPublicRoute
+    ? isAuthenticated
+      ? "/"
+      : null
+    : isAuthenticated
+      ? null
+      : "/login";
+
+  useEffect(() => {
+    if (redirectTo) {
+      router.replace(redirectTo);
+    }
+  }, [redirectTo, router]);
+
+  if (redirectTo) {
+    return <RedirectingScreen destination={redirectTo} />;
+  }
+
+  if (isPublicRoute) {
+    return children;
+  }
+
+  return (
+    <InvoiceDraftProvider>
+      <ProductCatalogProvider>
+        <AppShell>{children}</AppShell>
+      </ProductCatalogProvider>
+    </InvoiceDraftProvider>
+  );
+}
