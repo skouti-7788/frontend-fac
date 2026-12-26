@@ -6,8 +6,10 @@ import { useAuth } from "./providers";
 import AppShell from "./app-shell";
 import { ProductCatalogProvider } from "./use-product-catalog";
 import { InvoiceDraftProvider } from "./invoice-draft";
+import { useLanguage } from "@/lib/i18n";
 
 function RedirectingScreen({ destination }: { destination: string }) {
+  const { t } = useLanguage();
   return (
     <main
       className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4"
@@ -19,14 +21,15 @@ function RedirectingScreen({ destination }: { destination: string }) {
         aria-live="polite"
       >
         {destination === "/login"
-          ? "Redirection vers la connexion…"
-          : "Redirection vers l’accueil…"}
+          ? t("auth.redirectLogin")
+          : t("auth.redirectHome")}
       </p>
     </main>
   );
 }
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -66,7 +69,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
           role="status"
           aria-live="polite"
         >
-          Chargement…
+          {t("common.loading")}
         </p>
       </main>
     );

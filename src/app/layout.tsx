@@ -4,8 +4,8 @@ import Providers from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Atelier — Factures de gros",
-  description: "Créez simplement vos factures de vente en gros.",
+  title: "Atelier",
+  description: "Wholesale invoice management",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

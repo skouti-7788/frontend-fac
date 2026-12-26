@@ -5,37 +5,39 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, ApiNetworkError } from "@/lib/api/client";
 import { useAuth } from "@/app/providers";
+import { LanguageSelector, useLanguage } from "@/lib/i18n";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function getLoginErrorMessage(error: unknown): string {
+function getLoginErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>["t"]): string {
   if (error instanceof ApiNetworkError) {
-    return "Impossible de contacter le service. Vérifiez votre connexion et réessayez.";
+    return t("auth.networkError");
   }
 
   if (error instanceof ApiError) {
     if (error.status === 401) {
-      return "Adresse e-mail ou mot de passe incorrect.";
+      return t("auth.loginUnauthorized");
     }
     if (error.status === 422) {
-      return "Vérifiez votre adresse e-mail et votre mot de passe.";
+      return t("auth.loginValidation");
     }
     if (error.status === 429) {
-      return "Trop de tentatives. Veuillez patienter avant de réessayer.";
+      return t("auth.tooManyAttempts");
     }
     if (error.status >= 500) {
-      return "Le service est momentanément indisponible. Réessayez plus tard.";
+      return t("auth.serviceUnavailable");
     }
   }
 
-  return "La connexion a échoué. Veuillez réessayer.";
+  return t("auth.loginFailed");
 }
 
 function AtelierBrand() {
+  const { t } = useLanguage();
   return (
     <Link
       href="/"
-      aria-label="Atelier, accueil"
+      aria-label={t("nav.home")}
       className="mx-auto mb-8 flex w-fit items-center gap-3 text-[var(--ink)] no-underline"
     >
       <span className="grid size-11 place-items-center rounded-xl bg-[var(--green)] text-white">
@@ -57,7 +59,7 @@ function AtelierBrand() {
       <span>
         <span className="block text-xl font-bold tracking-tight">Atelier</span>
         <span className="mt-0.5 block text-[9px] font-bold tracking-[0.15em] text-[var(--muted)]">
-          FACTURES DE GROS
+          {t("auth.brandWholesale")}
         </span>
       </span>
     </Link>
@@ -67,6 +69,7 @@ function AtelierBrand() {
 export default function LoginPage() {
   const router = useRouter();
   const { login, isLoading } = useAuth();
+  const { t } = useLanguage();
   const submissionInProgress = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,15 +88,15 @@ export default function LoginPage() {
     const normalizedEmail = email.trim();
 
     if (!normalizedEmail || !password) {
-      setError("Renseignez votre adresse e-mail et votre mot de passe.");
+      setError(t("auth.requiredCredentials"));
       return;
     }
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
-      setError("Saisissez une adresse e-mail valide.");
+      setError(t("auth.invalidEmail"));
       return;
     }
     if (normalizedEmail.length > 255 || password.length > 255) {
-      setError("L’adresse e-mail et le mot de passe ne peuvent pas dépasser 255 caractères.");
+      setError(t("auth.credentialsLength"));
       return;
     }
 
@@ -104,7 +107,7 @@ export default function LoginPage() {
       await login(normalizedEmail, password);
       router.replace("/");
     } catch (requestError) {
-      setError(getLoginErrorMessage(requestError));
+      setError(getLoginErrorMessage(requestError, t));
     } finally {
       submissionInProgress.current = false;
       setIsSubmitting(false);
@@ -114,14 +117,15 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4 py-10">
       <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end"><LanguageSelector /></div>
         <AtelierBrand />
         <section className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-sm sm:p-8">
-          <p className="eyebrow mb-2">ESPACE PROFESSIONNEL</p>
+          <p className="eyebrow mb-2">{t("auth.professionalSpace")}</p>
           <h1 className="mb-2 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-            Connexion
+            {t("auth.loginTitle")}
           </h1>
           <p className="mb-7 text-sm leading-6 text-[var(--muted)]">
-            Connectez-vous pour retrouver votre espace de facturation.
+            {t("auth.loginSubtitle")}
           </p>
 
           <form noValidate onSubmit={handleSubmit} className="space-y-5">
@@ -130,7 +134,7 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Adresse e-mail
+                {t("auth.email")}
               </label>
               <input
                 id="email"
@@ -156,7 +160,7 @@ export default function LoginPage() {
                 htmlFor="password"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Mot de passe
+                {t("auth.password")}
               </label>
               <input
                 id="password"
@@ -193,17 +197,17 @@ export default function LoginPage() {
               aria-busy={isBusy}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-[var(--green)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isBusy ? "Connexion en cours…" : "Se connecter"}
+              {isBusy ? t("auth.loggingIn") : t("auth.login")}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-[var(--muted)]">
-            Vous n’avez pas encore de compte ?{" "}
+            {t("auth.noAccount")}{" "}
             <Link
               href="/register"
               className="font-semibold text-[var(--green)] underline-offset-4 hover:underline"
             >
-              Créer un compte
+              {t("auth.createAccount")}
             </Link>
           </p>
         </section>

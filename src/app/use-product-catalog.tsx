@@ -21,6 +21,7 @@ import {
   type Product,
   type ProductDraft,
 } from "@/lib/invoice";
+import { useLanguage } from "@/lib/i18n";
 
 type ProductCatalogContextValue = {
   products: ProductDto[];
@@ -65,48 +66,50 @@ export function toInvoiceProduct(product: ProductDto): Product {
 export function getProductErrorMessage(
   error: unknown,
   action: "load" | "save" | "delete",
+  t: ReturnType<typeof useLanguage>["t"],
 ): string {
   if (error instanceof ApiNetworkError) {
-    return "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.";
+    return t("product.networkError");
   }
 
   if (error instanceof ApiError) {
     if (error.status === 401) {
-      return "Votre session a expiré. Redirection en cours.";
+      return t("product.sessionExpired");
     }
     if (error.status === 404) {
       return action === "load"
-        ? "Le catalogue est introuvable."
-        : "Ce produit n’existe plus dans le catalogue. Rechargez la liste.";
+        ? t("product.notFound")
+        : t("product.deleted");
     }
     if (error.status === 422) {
       if (error.errors?.reference?.length) {
-        return "Cette référence est déjà utilisée ou n’est pas valide.";
+        return t("product.referenceInvalid");
       }
       if (error.errors?.wholesale_price?.length) {
-        return "Le prix de gros n’est pas valide.";
+        return t("product.priceInvalid");
       }
       if (error.errors?.name?.length) {
-        return "Le nom du produit n’est pas valide.";
+        return t("product.nameInvalid");
       }
-      return "Certaines informations du produit ne sont pas valides.";
+      return t("product.invalidFields");
     }
     if (error.status === 429) {
-      return "Trop de demandes. Veuillez réessayer dans un instant.";
+      return t("product.tooMany");
     }
   }
 
   if (action === "load") {
-    return "Impossible de charger le catalogue. Réessayez.";
+    return t("product.loadFailed");
   }
   if (action === "delete") {
-    return "Impossible de supprimer ce produit. Réessayez.";
+    return t("product.deleteFailed");
   }
-  return "Impossible d’enregistrer ce produit. Vérifiez les informations et réessayez.";
+  return t("product.saveFailed");
 }
 
 export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   const { authenticatedRequest } = useAuth();
+  const { t } = useLanguage();
   const productService = useMemo(
     () => createProductService(authenticatedRequest),
     [authenticatedRequest],
@@ -130,7 +133,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       })
       .catch((requestError: unknown) => {
         if (!cancelled) {
-          setError(getProductErrorMessage(requestError, "load"));
+          setError(getProductErrorMessage(requestError, "load", t));
         }
       })
       .finally(() => {
@@ -140,7 +143,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [productService, reload]);
+  }, [productService, reload, t]);
 
   const retry = useCallback(() => {
     setLoading(true);
@@ -165,9 +168,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
     const barcode = draft.barcode.trim();
 
     if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(reference)) {
-      throw new ProductValidationError(
-        "La référence doit contenir des lettres ou chiffres et peut inclure -, _, . ou /.",
-      );
+      throw new ProductValidationError(t("product.referenceFormat"));
     }
     if (
       products.some(
@@ -176,15 +177,13 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
           normalizeReference(product.reference) === normalizeReference(reference),
       )
     ) {
-      throw new ProductValidationError("Cette référence existe déjà dans le catalogue.");
+      throw new ProductValidationError(t("product.referenceExists"));
     }
     if (!name) {
-      throw new ProductValidationError("Renseignez le nom du produit.");
+      throw new ProductValidationError(t("product.nameRequired"));
     }
     if (!/^\d+(?:\.\d{1,2})?$/.test(priceValue) || !Number.isFinite(price) || price < 0) {
-      throw new ProductValidationError(
-        "Saisissez un prix égal ou supérieur à 0, avec deux décimales maximum.",
-      );
+      throw new ProductValidationError(t("product.priceFormat"));
     }
 
     const payload: ProductPayload = {
@@ -220,7 +219,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
         currentProducts.filter((currentProduct) => currentProduct.id !== product.id),
       );
     } catch (requestError) {
-      setActionError(getProductErrorMessage(requestError, "delete"));
+      setActionError(getProductErrorMessage(requestError, "delete", t));
       throw requestError;
     }
   }

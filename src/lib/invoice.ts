@@ -28,17 +28,21 @@ export type ProductDraft = {
   qrCode: string;
 };
 
+export type EntryRequestError =
+  | { code: "empty" }
+  | { code: "invalid"; line: number };
+
 export function normalizeReference(reference: string): string {
   return reference.trim().toUpperCase();
 }
 
 export function parseEntryRequests(
   value: string,
-): { requests: EntryRequest[]; error: string | null } {
+): { requests: EntryRequest[]; error: EntryRequestError | null } {
   const lines = value.split(/\r?\n/).filter((line) => line.trim().length > 0);
 
   if (lines.length === 0) {
-    return { requests: [], error: "Saisissez au moins une ligne à ajouter." };
+    return { requests: [], error: { code: "empty" } };
   }
 
   const requests: EntryRequest[] = [];
@@ -50,7 +54,7 @@ export function parseEntryRequests(
     if (!match || !Number.isSafeInteger(quantity)) {
       return {
         requests: [],
-        error: `Ligne ${index + 1} invalide. Utilisez le format « quantité référence », par exemple 50 R676.`,
+        error: { code: "invalid", line: index + 1 },
       };
     }
 
@@ -73,8 +77,8 @@ export function calculateInvoice(lines: InvoiceLine[]): {
   );
 }
 
-export function formatDirhams(amount: number): string {
-  return `${new Intl.NumberFormat("fr-MA", {
+export function formatDirhams(amount: number, locale = "fr-MA"): string {
+  return `${new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount)} DH`;

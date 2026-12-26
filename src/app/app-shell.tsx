@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { LanguageSelector, useLanguage } from "@/lib/i18n";
 import { useProductCatalog } from "./use-product-catalog";
 
 type IconName = "home" | "receipt" | "box" | "plus" | "printer" | "trash" | "search" | "close" | "edit";
@@ -49,34 +50,35 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const { products, loading, error } = useProductCatalog();
   const currentPath = pathname === "/" ? pathname : pathname.replace(/\/+$/, "");
   const activeLabel = currentPath === "/factures"
-    ? "Factures"
+    ? t("nav.invoices")
     : currentPath === "/catalogue"
-      ? "Catalogue"
+      ? t("nav.catalogue")
       : currentPath === "/"
-        ? "Dashboard"
-        : "Application";
+        ? t("nav.dashboard")
+        : t("common.application");
 
   const links = [
-    { href: "/", label: "Dashboard", icon: "home" as const },
-    { href: "/factures", label: "Factures", icon: "receipt" as const },
-    { href: "/catalogue", label: "Catalogue", icon: "box" as const, count: true },
+    { href: "/", label: t("nav.dashboard"), icon: "home" as const },
+    { href: "/factures", label: t("nav.invoices"), icon: "receipt" as const },
+    { href: "/catalogue", label: t("nav.catalogue"), icon: "box" as const, count: true },
   ];
 
   return (
     <div className="app-shell">
       <aside className="sidebar no-print">
-        <Link className="brand" href="/" aria-label="Atelier, accueil">
+        <Link className="brand" href="/" aria-label={t("nav.home")}>
           <span className="brand-mark"><Icon name="box" size={21} /></span>
           <span>
             <strong>atelier</strong>
-            <small>GESTION DE GROS</small>
+            <small>{t("nav.wholesaleManagement")}</small>
           </span>
         </Link>
-        <div className="sidebar-label">ESPACE DE TRAVAIL</div>
-        <nav className="main-nav" aria-label="Navigation principale">
+        <div className="sidebar-label">{t("nav.workspace")}</div>
+        <nav className="main-nav" aria-label={t("nav.primary")}>
           {links.map((link) => {
             const isActive = currentPath === link.href;
 
@@ -99,15 +101,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="store-status"><span className="status-dot" /> Catalogue du compte</div>
-          <p>Vos produits sont associés à votre compte.</p>
+          <div className="store-status"><span className="status-dot" /> {t("nav.accountCatalogue")}</div>
+          <p>{t("nav.accountProducts")}</p>
         </div>
       </aside>
 
       <section className="workspace">
         <header className="topbar no-print">
-          <span className="breadcrumb">Gestion <span>/</span> {activeLabel}</span>
-          <span className="local-badge"><span className="status-dot" /> Catalogue du compte</span>
+          <span className="breadcrumb">{t("common.management")} <span>/</span> {activeLabel}</span>
+          <span className="topbar-actions">
+            <LanguageSelector />
+            <span className="local-badge"><span className="status-dot" /> {t("nav.accountCatalogue")}</span>
+          </span>
         </header>
         <main className="page-content">{children}</main>
       </section>

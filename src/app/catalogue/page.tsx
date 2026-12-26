@@ -6,8 +6,10 @@ import { formatDirhams } from "@/lib/invoice";
 import { Icon } from "../app-shell";
 import ProductDialog from "../product-dialog";
 import { useProductCatalog } from "../use-product-catalog";
+import { useLanguage } from "@/lib/i18n";
 
 export default function CataloguePage() {
+  const { t, language, locale } = useLanguage();
   const {
     products,
     loading,
@@ -24,12 +26,12 @@ export default function CataloguePage() {
   const [notice, setNotice] = useState("");
 
   const filteredProducts = products.filter((product) => {
-    const query = search.trim().toLocaleLowerCase("fr");
+    const query = search.trim().toLocaleLowerCase(language);
     return (
       !query ||
-      product.reference.toLocaleLowerCase("fr").includes(query) ||
-      product.name.toLocaleLowerCase("fr").includes(query) ||
-      (product.brand ?? "").toLocaleLowerCase("fr").includes(query)
+      product.reference.toLocaleLowerCase(language).includes(query) ||
+      product.name.toLocaleLowerCase(language).includes(query) ||
+      (product.brand ?? "").toLocaleLowerCase(language).includes(query)
     );
   });
 
@@ -49,14 +51,14 @@ export default function CataloguePage() {
 
   async function handleDelete(product: ProductDto) {
     if (deletingProductId !== null) return;
-    if (!window.confirm(`Supprimer ${product.reference} du catalogue ?`)) return;
+    if (!window.confirm(t("catalogue.deleteConfirm", { reference: product.reference }))) return;
 
     clearActionError();
     setNotice("");
     setDeletingProductId(product.id);
     try {
       await deleteProduct(product);
-      setNotice(`${product.reference} a été supprimé du catalogue.`);
+      setNotice(t("catalogue.deleted", { reference: product.reference }));
     } catch {
       // The catalogue provider exposes the request error without removing the product.
     } finally {
@@ -68,9 +70,9 @@ export default function CataloguePage() {
     <>
       <section className="page-heading">
         <div>
-          <p className="eyebrow">VOS ARTICLES</p>
-          <h1>Catalogue produits</h1>
-          <p className="page-subtitle">Gérez les références et les prix de gros associés à votre compte.</p>
+          <p className="eyebrow">{t("catalogue.eyebrow")}</p>
+          <h1>{t("catalogue.title")}</h1>
+          <p className="page-subtitle">{t("catalogue.subtitle")}</p>
         </div>
         <button
           className="button button-primary"
@@ -79,7 +81,7 @@ export default function CataloguePage() {
           disabled={loading || Boolean(error) || deletingProductId !== null}
         >
           <Icon name="plus" size={17} />
-          Ajouter un produit
+          {t("catalogue.addProduct")}
         </button>
       </section>
 
@@ -89,17 +91,17 @@ export default function CataloguePage() {
       <section className="catalogue-card" aria-labelledby="catalogue-list-title" aria-busy={loading}>
         <div className="catalogue-toolbar">
           <div>
-            <h2 id="catalogue-list-title">Produits enregistrés</h2>
-            {!loading && !error && <p>{products.length} produit{products.length === 1 ? "" : "s"}</p>}
+            <h2 id="catalogue-list-title">{t("catalogue.savedProducts")}</h2>
+            {!loading && !error && <p>{t("catalogue.productCount", { count: products.length })}</p>}
           </div>
           <label className="search-box">
             <Icon name="search" size={17} />
-            <span className="sr-only">Rechercher un produit</span>
+            <span className="sr-only">{t("catalogue.searchLabel")}</span>
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Rechercher un modèle..."
+              placeholder={t("catalogue.searchPlaceholder")}
             />
           </label>
         </div>
@@ -107,26 +109,26 @@ export default function CataloguePage() {
         {loading ? (
           <div className="catalog-empty" role="status" aria-live="polite">
             <Icon name="box" size={21} />
-            <p>Chargement du catalogue…</p>
-            <span>Récupération des produits associés à votre compte.</span>
+            <p>{t("catalogue.loading")}</p>
+            <span>{t("catalogue.loadingText")}</span>
           </div>
         ) : error ? (
           <div className="catalog-empty" role="alert">
             <Icon name="box" size={21} />
-            <p>Le catalogue n’a pas pu être chargé</p>
+            <p>{t("catalogue.loadFailed")}</p>
             <span>{error}</span>
             <button className="button button-secondary" type="button" onClick={retry}>
-              Réessayer
+              {t("common.retry")}
             </button>
           </div>
         ) : products.length === 0 ? (
           <div className="catalog-empty">
             <Icon name="box" size={21} />
-            <p>Aucun produit enregistré</p>
-            <span>Ajoutez un produit pour le retrouver lors de vos prochaines factures.</span>
+            <p>{t("catalogue.empty")}</p>
+            <span>{t("catalogue.emptyText")}</span>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <p className="no-results">Aucun produit ne correspond à cette recherche.</p>
+          <p className="no-results">{t("catalogue.noResults")}</p>
         ) : (
           <ul className="catalog-list catalogue-full-list">
             {filteredProducts.map((product) => (
@@ -136,14 +138,14 @@ export default function CataloguePage() {
                   <strong>{product.reference}</strong>
                   <small>{product.name}{product.brand ? ` · ${product.brand}` : ""}</small>
                 </span>
-                <span className="catalog-price">{formatDirhams(Number(product.wholesale_price))}</span>
+                <span className="catalog-price">{formatDirhams(Number(product.wholesale_price), locale)}</span>
                 <button
                   className="icon-button"
                   type="button"
                   onClick={() => openProductEditor(product)}
                   disabled={deletingProductId !== null}
-                  aria-label={`Modifier ${product.reference}`}
-                  title="Modifier"
+                  aria-label={t("catalogue.modifyProduct", { reference: product.reference })}
+                  title={t("catalogue.modify")}
                 >
                   <Icon name="edit" size={15} />
                 </button>
@@ -152,8 +154,8 @@ export default function CataloguePage() {
                   type="button"
                   onClick={() => void handleDelete(product)}
                   disabled={deletingProductId !== null}
-                  aria-label={`Supprimer ${product.reference}`}
-                  title={deletingProductId === product.id ? "Suppression…" : "Supprimer"}
+                  aria-label={t("catalogue.deleteProduct", { reference: product.reference })}
+                  title={deletingProductId === product.id ? t("catalogue.deleting") : t("common.delete")}
                 >
                   <Icon name="trash" size={15} />
                 </button>
@@ -165,7 +167,7 @@ export default function CataloguePage() {
         {!loading && !error && (
           <div className="catalog-footnote">
             <span className="status-dot" />
-            Données du compte synchronisées
+            {t("catalogue.synced")}
           </div>
         )}
       </section>
@@ -178,8 +180,8 @@ export default function CataloguePage() {
           onSaved={(product) => {
             setDialogOpen(false);
             setNotice(editingProduct
-              ? `${product.reference} a été mis à jour dans le catalogue.`
-              : `${product.reference} a été enregistré dans le catalogue.`);
+              ? t("catalogue.updated", { reference: product.reference })
+              : t("catalogue.saved", { reference: product.reference }));
           }}
         />
       )}

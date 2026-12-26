@@ -20,6 +20,7 @@ import type {
   LaravelApiResource,
   SafeUser,
 } from "@/lib/api/types";
+import { LanguageProvider } from "@/lib/i18n";
 
 const AUTH_TOKEN_STORAGE_KEY = "sanctum_bearer_token";
 
@@ -298,18 +299,20 @@ export default function Providers({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        login,
-        register,
-        logout,
-        authenticatedRequest,
-        user,
-        isAuthenticated,
-        isLoading,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+    <LanguageProvider>
+      <AuthContext.Provider
+        value={{
+          login,
+          register,
+          logout,
+          authenticatedRequest,
+          user,
+          isAuthenticated,
+          isLoading,
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+    </LanguageProvider>
   );
 }

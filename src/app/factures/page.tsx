@@ -14,8 +14,10 @@ import {
   type Product,
 } from "@/lib/invoice";
 import type { ProductDto } from "@/lib/api/products";
+import { useLanguage } from "@/lib/i18n";
 
 export default function FacturesPage() {
+  const { t, locale } = useLanguage();
   const {
     products,
     loading: catalogLoading,
@@ -40,7 +42,7 @@ export default function FacturesPage() {
   const totals = calculateInvoice(lines);
 
   const formattedDate = invoiceDate
-    ? new Intl.DateTimeFormat("fr-MA", {
+    ? new Intl.DateTimeFormat(locale, {
         day: "2-digit",
         month: "long",
         year: "numeric",
@@ -83,19 +85,23 @@ export default function FacturesPage() {
 
     pendingRequests.current = [];
     setEntryText("");
-    setNotice("Les produits ont été ajoutés à la facture.");
+    setNotice(t("invoice.addedNotice"));
   }
 
   function handleEntrySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (catalogLoading || catalogError) {
-      setEntryError("Le catalogue doit être chargé avant d’ajouter des produits.");
+      setEntryError(t("invoice.catalogLoadRequired"));
       return;
     }
 
     const result = parseEntryRequests(entryText);
     if (result.error) {
-      setEntryError(result.error);
+      setEntryError(
+        result.error.code === "empty"
+          ? t("invoice.entryEmpty")
+          : t("invoice.entryInvalid", { line: result.error.line }),
+      );
       return;
     }
 
@@ -122,7 +128,7 @@ export default function FacturesPage() {
     setDialogOpen(false);
 
     if (!pendingRequest) {
-      setNotice(`${product.reference} a été enregistré dans le catalogue.`);
+      setNotice(t("invoice.savedNotice", { reference: product.reference }));
       return;
     }
 
@@ -135,7 +141,7 @@ export default function FacturesPage() {
       processEntries(remainingRequests, [...products, product]);
     } else {
       setEntryText("");
-      setNotice(`${product.reference} enregistré et ajouté à la facture.`);
+      setNotice(t("invoice.savedAddedNotice", { reference: product.reference }));
     }
   }
 
@@ -154,7 +160,7 @@ export default function FacturesPage() {
     pendingRequests.current = [];
     setPendingRequest(null);
     setDialogOpen(false);
-    setNotice("Une nouvelle facture est prête.");
+    setNotice(t("invoice.newReady"));
     startNewInvoice();
   }
 
@@ -162,13 +168,13 @@ export default function FacturesPage() {
     <>
       <section className="page-heading no-print">
         <div>
-          <p className="eyebrow">VOTRE ACTIVITÉ, EN TOUTE SIMPLICITÉ</p>
-          <h1>Factures</h1>
-          <p className="page-subtitle">Créez et imprimez une facture de gros.</p>
+          <p className="eyebrow">{t("dashboard.eyebrow")}</p>
+          <h1>{t("invoice.title")}</h1>
+          <p className="page-subtitle">{t("invoice.subtitle")}</p>
         </div>
         <div className="heading-actions">
           <button className="button button-secondary" type="button" onClick={handleStartNewInvoice}>
-            Nouvelle facture
+            {t("invoice.new")}
           </button>
           <button
             className="button button-primary"
@@ -177,7 +183,7 @@ export default function FacturesPage() {
             disabled={lines.length === 0}
           >
             <Icon name="printer" size={17} />
-            Imprimer / PDF
+            {t("invoice.printPdf")}
           </button>
         </div>
       </section>
@@ -190,12 +196,12 @@ export default function FacturesPage() {
             <div className="section-heading">
               <div className="step-number">01</div>
               <div>
-                <h2 id="entry-title">Ajouter des produits</h2>
-                <p>Saisissez une quantité suivie de la référence du modèle.</p>
+                <h2 id="entry-title">{t("invoice.addProducts")}</h2>
+                <p>{t("invoice.addHint")}</p>
               </div>
             </div>
             <form className="entry-form" onSubmit={handleEntrySubmit}>
-              <label className="sr-only" htmlFor="product-entries">Quantités et références</label>
+              <label className="sr-only" htmlFor="product-entries">{t("invoice.entryLabel")}</label>
               <textarea
                 id="product-entries"
                 rows={2}
@@ -210,58 +216,58 @@ export default function FacturesPage() {
                 disabled={catalogLoading || Boolean(catalogError)}
               >
                 <Icon name="plus" size={18} />
-                Ajouter
+                {t("invoice.add")}
               </button>
             </form>
             <div className="entry-footer">
               {entryError ? (
                 <p className="form-error" id="entry-error" role="alert">{entryError}</p>
               ) : catalogLoading ? (
-                <p id="entry-hint" role="status">Chargement du catalogue du compte…</p>
+                <p id="entry-hint" role="status">{t("invoice.catalogLoading")}</p>
               ) : catalogError ? (
                 <div id="entry-hint" className="entry-error-actions">
-                  <p>Le catalogue est indisponible. Réessayez avant de continuer.</p>
-                  <button className="text-button" type="button" onClick={retry}>Réessayer</button>
+                  <p>{t("invoice.catalogUnavailable")}</p>
+                  <button className="text-button" type="button" onClick={retry}>{t("common.retry")}</button>
                 </div>
               ) : (
-                <p id="entry-hint">Une ligne par produit · Exemple : <code>50 R676</code></p>
+                <p id="entry-hint">{t("invoice.entryExample")} <code>50 R676</code></p>
               )}
-              <span>Le prix de gros enregistré sera appliqué.</span>
+              <span>{t("invoice.priceApplied")}</span>
             </div>
           </section>
 
           <section className="invoice-card" aria-labelledby="invoice-title">
             <div className="invoice-card-header">
               <div>
-                <span className="eyebrow">DOCUMENT DE VENTE</span>
-                <h2 id="invoice-title">Détail de la facture</h2>
+                <span className="eyebrow">{t("invoice.document")}</span>
+                <h2 id="invoice-title">{t("invoice.detail")}</h2>
               </div>
               <span className="invoice-number">{invoiceNumber || "FAC-—"}</span>
             </div>
             <div className="print-header">
-              <div className="print-brand">atelier <span>· Vente en gros</span></div>
+              <div className="print-brand">atelier <span>· {t("invoice.wholesaleSale")}</span></div>
               <div className="print-meta">
-                <span>Facture <strong>{invoiceNumber || "—"}</strong></span>
-                <span>Date <strong>{formattedDate}</strong></span>
+                <span>{t("invoice.invoice")} <strong>{invoiceNumber || "—"}</strong></span>
+                <span>{t("invoice.date")} <strong>{formattedDate}</strong></span>
               </div>
             </div>
 
             {lines.length === 0 ? (
               <div className="empty-invoice">
                 <div className="empty-icon"><Icon name="receipt" size={25} /></div>
-                <h3>Votre facture est vide</h3>
-                <p>Ajoutez des produits avec leur quantité et leur référence pour commencer.</p>
+                <h3>{t("invoice.empty")}</h3>
+                <p>{t("invoice.emptyText")}</p>
               </div>
             ) : (
               <div className="table-scroll">
                 <table className="invoice-table">
                   <thead>
                     <tr>
-                      <th>PRODUIT</th>
-                      <th className="align-right">PRIX UNIT.</th>
-                      <th className="align-center">QUANTITÉ</th>
-                      <th className="align-right">TOTAL</th>
-                      <th className="action-column no-print"><span className="sr-only">Actions</span></th>
+                      <th>{t("invoice.product")}</th>
+                      <th className="align-right">{t("invoice.unitPrice")}</th>
+                      <th className="align-center">{t("invoice.quantity")}</th>
+                      <th className="align-right">{t("invoice.total")}</th>
+                      <th className="action-column no-print"><span className="sr-only">{t("invoice.actions")}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -276,7 +282,7 @@ export default function FacturesPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="align-right price-cell">{formatDirhams(line.product.wholesalePrice)}</td>
+                        <td className="align-right price-cell">{formatDirhams(line.product.wholesalePrice, locale)}</td>
                         <td className="align-center">
                           <input
                             className="quantity-input"
@@ -287,11 +293,11 @@ export default function FacturesPage() {
                             onChange={(event) =>
                               updateQuantity(line.product.reference, event.currentTarget.valueAsNumber)
                             }
-                            aria-label={`Quantité pour ${line.product.reference}`}
+                            aria-label={t("invoice.quantityFor", { reference: line.product.reference })}
                           />
                         </td>
                         <td className="align-right total-cell">
-                          {formatDirhams(line.quantity * line.product.wholesalePrice)}
+                          {formatDirhams(line.quantity * line.product.wholesalePrice, locale)}
                         </td>
                         <td className="action-column no-print">
                           <button
@@ -302,7 +308,7 @@ export default function FacturesPage() {
                                 normalizeReference(item.product.reference) !==
                                 normalizeReference(line.product.reference),
                             ))}
-                            aria-label={`Retirer ${line.product.reference} de la facture`}
+                            aria-label={t("invoice.remove", { reference: line.product.reference })}
                           >
                             <Icon name="trash" size={16} />
                           </button>
@@ -316,19 +322,19 @@ export default function FacturesPage() {
 
             <div className="invoice-footer">
               <div className="total-pieces">
-                <span>Total pièces</span>
+                <span>{t("invoice.totalPieces")}</span>
                 <strong>{totals.totalQuantity}</strong>
               </div>
               <div className="grand-total">
-                <span>Total facture</span>
-                <strong>{formatDirhams(totals.totalAmount)}</strong>
+                <span>{t("invoice.invoiceTotal")}</span>
+                <strong>{formatDirhams(totals.totalAmount, locale)}</strong>
               </div>
             </div>
           </section>
 
           <div className="print-only print-bottom">
-            <span>Arrêtée la présente facture à la somme de :</span>
-            <strong>{formatDirhams(totals.totalAmount)}</strong>
+            <span>{t("invoice.sumText")}</span>
+            <strong>{formatDirhams(totals.totalAmount, locale)}</strong>
           </div>
         </div>
 
@@ -337,15 +343,15 @@ export default function FacturesPage() {
             <div className="summary-heading">
               <span className="summary-icon"><Icon name="receipt" size={18} /></span>
               <div>
-                <h2>Résumé</h2>
+                <h2>{t("invoice.summary")}</h2>
                 <p>{formattedDate}</p>
               </div>
             </div>
-            <div className="summary-line"><span>Références</span><strong>{lines.length}</strong></div>
-            <div className="summary-line"><span>Total pièces</span><strong>{totals.totalQuantity}</strong></div>
+            <div className="summary-line"><span>{t("invoice.references")}</span><strong>{lines.length}</strong></div>
+            <div className="summary-line"><span>{t("invoice.totalPieces")}</span><strong>{totals.totalQuantity}</strong></div>
             <div className="summary-total">
-              <span>Montant total</span>
-              <strong>{formatDirhams(totals.totalAmount)}</strong>
+              <span>{t("invoice.totalAmount")}</span>
+              <strong>{formatDirhams(totals.totalAmount, locale)}</strong>
             </div>
             <button
               className="button button-primary summary-print"
@@ -354,9 +360,9 @@ export default function FacturesPage() {
               disabled={lines.length === 0}
             >
               <Icon name="printer" size={17} />
-              Imprimer la facture
+              {t("invoice.printInvoice")}
             </button>
-            <p className="summary-footnote">Choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.</p>
+            <p className="summary-footnote">{t("invoice.printHint")}</p>
           </section>
         </aside>
       </div>
@@ -364,11 +370,11 @@ export default function FacturesPage() {
       <section className="recent-invoices-card invoice-history-note no-print" aria-labelledby="invoice-history-title">
         <div className="catalog-heading">
           <div>
-            <span className="eyebrow">SUIVI DE L’ACTIVITÉ</span>
-            <h2 id="invoice-history-title">Historique des factures</h2>
+            <span className="eyebrow">{t("dashboard.activityTracking")}</span>
+            <h2 id="invoice-history-title">{t("invoice.history")}</h2>
           </div>
         </div>
-        <p>L’enregistrement et la consultation des factures ne sont pas encore disponibles. La facture affichée reste un brouillon en mémoire.</p>
+        <p>{t("invoice.historyText")}</p>
       </section>
 
       {dialogOpen && (

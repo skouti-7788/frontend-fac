@@ -1812,3 +1812,76 @@ h1 {
     break-inside: avoid;
   }
 }
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.language-selector select {
+  height: 32px;
+  min-width: 92px;
+  padding: 0 8px;
+  border: 1px solid #dde7df;
+  border-radius: 6px;
+  background: #fff;
+  color: #415248;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+html[dir="rtl"] .sidebar {
+  right: 0;
+  left: auto;
+  border-right: 0;
+  border-left: 1px solid #e9eeea;
+}
+
+html[dir="rtl"] .workspace {
+  margin-right: 244px;
+  margin-left: 0;
+}
+
+html[dir="rtl"] .nav-count,
+html[dir="rtl"] .catalog-price,
+html[dir="rtl"] .catalogue-toolbar .search-box {
+  margin-right: auto;
+  margin-left: 0;
+}
+
+html[dir="rtl"] .brand,
+html[dir="rtl"] .catalogue-toolbar,
+html[dir="rtl"] .topbar,
+html[dir="rtl"] .page-heading,
+html[dir="rtl"] .catalog-heading,
+html[dir="rtl"] .invoice-card-header,
+html[dir="rtl"] .summary-heading,
+html[dir="rtl"] .section-heading,
+html[dir="rtl"] .entry-footer,
+html[dir="rtl"] .dialog-heading,
+html[dir="rtl"] .dialog-actions {
+  direction: rtl;
+}
+
+html[dir="rtl"] .invoice-table {
+  text-align: right;
+}
+
+html[dir="rtl"] .align-right {
+  text-align: right;
+}
+
+html[dir="rtl"] .align-left {
+  text-align: left;
+}
+
+@media (max-width: 940px) {
+  html[dir="rtl"] .workspace {
+    margin-right: 0;
+  }
+
+  html[dir="rtl"] .sidebar {
+    right: auto;
+  }
+}

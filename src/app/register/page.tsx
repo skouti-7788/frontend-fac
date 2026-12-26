@@ -5,82 +5,100 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, ApiNetworkError } from "@/lib/api/client";
 import { useAuth } from "@/app/providers";
+import { LanguageSelector, useLanguage } from "@/lib/i18n";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const FIELD_LABELS: Record<string, string> = {
-  name: "Le nom",
-  email: "L’adresse e-mail",
-  password: "Le mot de passe",
-  password_confirmation: "La confirmation du mot de passe",
-};
-
-function translateLaravelError(field: string, message: string): string {
+function translateLaravelError(
+  field: string,
+  message: string,
+  t: ReturnType<typeof useLanguage>["t"],
+): string {
   const normalizedMessage = message.toLowerCase();
-  const label = FIELD_LABELS[field] ?? "Cette information";
+  const label =
+    field === "name"
+      ? t("auth.name")
+      : field === "email"
+        ? t("auth.email")
+        : field === "password"
+          ? t("auth.password")
+          : field === "password_confirmation"
+            ? t("auth.confirmPassword")
+            : t("common.application");
 
   if (
     field === "email" &&
     /(taken|already|unique)/.test(normalizedMessage)
   ) {
-    return "Cette adresse e-mail est déjà utilisée.";
+    return t("auth.emailTaken");
   }
   if (
     (field === "password" || field === "password_confirmation") &&
     /(confirmation|confirmed|match)/.test(normalizedMessage)
   ) {
-    return "La confirmation ne correspond pas au mot de passe.";
+    return t("auth.passwordMismatch");
   }
   if (
     field === "password" &&
     /(at least|minimum|8 characters)/.test(normalizedMessage)
   ) {
-    return "Le mot de passe doit contenir au moins 8 caractères.";
+    return t("auth.passwordMin");
   }
   if (/required/.test(normalizedMessage)) {
-    return `${label} est obligatoire.`;
+    if (field === "name") return t("auth.nameRequired");
+    if (field === "email") return t("auth.emailRequired");
+    if (field === "password") return t("auth.passwordRequired");
+    if (field === "password_confirmation") return t("auth.confirmPasswordRequired");
+    return t("auth.fieldRequired");
   }
   if (field === "email" && /(valid|email address)/.test(normalizedMessage)) {
-    return "Saisissez une adresse e-mail valide.";
+    return t("auth.invalidEmail");
   }
   if (/(greater than|maximum|max:|255 characters)/.test(normalizedMessage)) {
-    return `${label} ne peut pas dépasser 255 caractères.`;
+    if (field === "name") return t("auth.nameMax");
+    if (field === "email") return t("auth.emailMax");
+    if (field === "password") return t("auth.passwordMax");
+    return `${label}: ${t("auth.credentialsLength")}`;
   }
 
-  return `${label} : vérifiez cette valeur et réessayez.`;
+  return t("auth.registerCheck");
 }
 
-function getRegistrationErrorMessages(error: unknown): string[] {
+function getRegistrationErrorMessages(
+  error: unknown,
+  t: ReturnType<typeof useLanguage>["t"],
+): string[] {
   if (error instanceof ApiError) {
     if (error.status === 422) {
       const messages = Object.entries(error.errors ?? {}).flatMap(
         ([field, fieldErrors]) =>
-          fieldErrors.map((message) => translateLaravelError(field, message)),
+          fieldErrors.map((message) => translateLaravelError(field, message, t)),
       );
 
       return messages.length > 0
         ? Array.from(new Set(messages))
-        : ["Vérifiez les informations saisies et réessayez."];
+        : [t("auth.registerCheck")];
     }
     if (error.status === 429) {
-      return ["Trop de tentatives. Veuillez patienter avant de réessayer."];
+      return [t("auth.tooManyAttempts")];
     }
     if (error.status >= 500) {
-      return ["Le service est momentanément indisponible. Réessayez plus tard."];
+      return [t("auth.serviceUnavailable")];
     }
   }
 
   if (error instanceof ApiNetworkError) {
-    return ["Impossible de contacter le service. Vérifiez votre connexion et réessayez."];
+    return [t("auth.networkError")];
   }
 
-  return ["La création du compte a échoué. Veuillez réessayer."];
+  return [t("auth.registerFailed")];
 }
 
 function AtelierBrand() {
+  const { t } = useLanguage();
   return (
     <Link
       href="/"
-      aria-label="Atelier, accueil"
+      aria-label={t("nav.home")}
       className="mx-auto mb-8 flex w-fit items-center gap-3 text-[var(--ink)] no-underline"
     >
       <span className="grid size-11 place-items-center rounded-xl bg-[var(--green)] text-white">
@@ -102,7 +120,7 @@ function AtelierBrand() {
       <span>
         <span className="block text-xl font-bold tracking-tight">Atelier</span>
         <span className="mt-0.5 block text-[9px] font-bold tracking-[0.15em] text-[var(--muted)]">
-          FACTURES DE GROS
+          {t("auth.brandWholesale")}
         </span>
       </span>
     </Link>
@@ -112,6 +130,7 @@ function AtelierBrand() {
 export default function RegisterPage() {
   const router = useRouter();
   const { register, isLoading } = useAuth();
+  const { t } = useLanguage();
   const submissionInProgress = useRef(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -134,28 +153,28 @@ export default function RegisterPage() {
     const validationErrors: string[] = [];
 
     if (!normalizedName) {
-      validationErrors.push("Le nom est obligatoire.");
+      validationErrors.push(t("auth.nameRequired"));
     } else if (normalizedName.length > 255) {
-      validationErrors.push("Le nom ne peut pas dépasser 255 caractères.");
+      validationErrors.push(t("auth.nameMax"));
     }
     if (!normalizedEmail) {
-      validationErrors.push("L’adresse e-mail est obligatoire.");
+      validationErrors.push(t("auth.emailRequired"));
     } else if (!EMAIL_PATTERN.test(normalizedEmail)) {
-      validationErrors.push("Saisissez une adresse e-mail valide.");
+      validationErrors.push(t("auth.invalidEmail"));
     } else if (normalizedEmail.length > 255) {
-      validationErrors.push("L’adresse e-mail ne peut pas dépasser 255 caractères.");
+      validationErrors.push(t("auth.emailMax"));
     }
     if (!password) {
-      validationErrors.push("Le mot de passe est obligatoire.");
+      validationErrors.push(t("auth.passwordRequired"));
     } else if (password.length < 8) {
-      validationErrors.push("Le mot de passe doit contenir au moins 8 caractères.");
+      validationErrors.push(t("auth.passwordMin"));
     } else if (password.length > 255) {
-      validationErrors.push("Le mot de passe ne peut pas dépasser 255 caractères.");
+      validationErrors.push(t("auth.passwordMax"));
     }
     if (!passwordConfirmation) {
-      validationErrors.push("La confirmation du mot de passe est obligatoire.");
+      validationErrors.push(t("auth.confirmPasswordRequired"));
     } else if (password !== passwordConfirmation) {
-      validationErrors.push("La confirmation ne correspond pas au mot de passe.");
+      validationErrors.push(t("auth.passwordMismatch"));
     }
 
     if (validationErrors.length > 0) {
@@ -175,7 +194,7 @@ export default function RegisterPage() {
       );
       router.replace("/");
     } catch (requestError) {
-      setErrors(getRegistrationErrorMessages(requestError));
+      setErrors(getRegistrationErrorMessages(requestError, t));
     } finally {
       submissionInProgress.current = false;
       setIsSubmitting(false);
@@ -189,14 +208,15 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4 py-10">
       <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end"><LanguageSelector /></div>
         <AtelierBrand />
         <section className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-sm sm:p-8">
-          <p className="eyebrow mb-2">ESPACE PROFESSIONNEL</p>
+          <p className="eyebrow mb-2">{t("auth.professionalSpace")}</p>
           <h1 className="mb-2 text-2xl font-semibold tracking-tight text-[var(--ink)]">
-            Créer un compte
+            {t("auth.registerTitle")}
           </h1>
           <p className="mb-7 text-sm leading-6 text-[var(--muted)]">
-            Créez votre compte pour commencer à gérer vos factures.
+            {t("auth.registerSubtitle")}
           </p>
 
           <form
@@ -210,7 +230,7 @@ export default function RegisterPage() {
                 htmlFor="name"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Nom
+                {t("auth.name")}
               </label>
               <input
                 id="name"
@@ -236,7 +256,7 @@ export default function RegisterPage() {
                 htmlFor="email"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Adresse e-mail
+                {t("auth.email")}
               </label>
               <input
                 id="email"
@@ -262,7 +282,7 @@ export default function RegisterPage() {
                 htmlFor="password"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Mot de passe
+                {t("auth.password")}
               </label>
               <input
                 id="password"
@@ -283,7 +303,7 @@ export default function RegisterPage() {
                 className="mt-2 h-11 w-full rounded-md border border-[var(--line)] bg-white px-3 text-sm text-[var(--ink)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--green)] focus:ring-2 focus:ring-[var(--green-soft)] disabled:opacity-60"
               />
               <p className="mt-2 text-xs text-[var(--muted)]">
-                8 caractères minimum.
+                {t("auth.minimumCharacters")}
               </p>
             </div>
 
@@ -292,7 +312,7 @@ export default function RegisterPage() {
                 htmlFor="password_confirmation"
                 className="block text-sm font-medium text-[var(--ink)]"
               >
-                Confirmer le mot de passe
+                {t("auth.confirmPassword")}
               </label>
               <input
                 id="password_confirmation"
@@ -320,7 +340,7 @@ export default function RegisterPage() {
                 aria-live="polite"
                 className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm leading-5 text-red-800"
               >
-                <p className="mb-1 font-medium">Vérifiez les informations saisies :</p>
+                <p className="mb-1 font-medium">{t("auth.checkInformation")}</p>
                 <ul className="list-inside list-disc space-y-1">
                   {errors.map((message, index) => (
                     <li key={`${index}-${message}`}>{message}</li>
@@ -335,17 +355,17 @@ export default function RegisterPage() {
               aria-busy={isBusy}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-[var(--green)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isBusy ? "Création en cours…" : "Créer mon compte"}
+              {isBusy ? t("auth.creating") : t("auth.createMyAccount")}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-[var(--muted)]">
-            Vous avez déjà un compte ?{" "}
+            {t("auth.hasAccount")}{" "}
             <Link
               href="/login"
               className="font-semibold text-[var(--green)] underline-offset-4 hover:underline"
             >
-              Se connecter
+              {t("auth.loginLink")}
             </Link>
           </p>
         </section>
