@@ -29,18 +29,21 @@ function RedirectingScreen({ destination }: { destination: string }) {
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const normalizedPathname =
     pathname === "/" ? pathname : pathname.replace(/\/+$/, "") || "/";
   const isPublicRoute =
     normalizedPathname === "/login" || normalizedPathname === "/register";
-  const redirectTo = isPublicRoute
-    ? isAuthenticated
-      ? "/"
-      : null
-    : isAuthenticated
+  const redirectTo =
+    isLoading
       ? null
-      : "/login";
+      : isPublicRoute
+        ? isAuthenticated
+          ? "/"
+          : null
+        : isAuthenticated
+          ? null
+          : "/login";
 
   useEffect(() => {
     if (redirectTo) {
@@ -50,6 +53,23 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
 
   if (redirectTo) {
     return <RedirectingScreen destination={redirectTo} />;
+  }
+
+  if (isLoading) {
+    return (
+      <main
+        className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4"
+        aria-busy="true"
+      >
+        <p
+          className="text-sm text-[var(--muted)]"
+          role="status"
+          aria-live="polite"
+        >
+          Chargement…
+        </p>
+      </main>
+    );
   }
 
   if (isPublicRoute) {

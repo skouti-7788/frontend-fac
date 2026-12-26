@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -14,7 +15,49 @@ import {
   type AuthenticatedApiRequest,
   type ApiRequestOptions,
 } from "@/lib/api/client";
-import type { AuthenticationResponse, SafeUser } from "@/lib/api/types";
+import type {
+  AuthenticationResponse,
+  LaravelApiResource,
+  SafeUser,
+} from "@/lib/api/types";
+
+const AUTH_TOKEN_STORAGE_KEY = "sanctum_bearer_token";
+
+function readStoredToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    return window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(token: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Authentication remains available in memory if browser storage is unavailable.
+  }
+}
+
+function removeStoredToken(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    // Continue clearing in-memory authentication if browser storage is unavailable.
+  }
+}
 
 type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
@@ -46,7 +89,7 @@ export function useAuth(): AuthContextValue {
 export default function Providers({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SafeUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const tokenRef = useRef<string | null>(null);
   const authSessionVersion = useRef(0);
   const currentAuthOperation = useRef(0);
@@ -65,6 +108,7 @@ export default function Providers({ children }: { children: ReactNode }) {
   function clearAuthentication(): void {
     tokenRef.current = null;
     authSessionVersion.current += 1;
+    removeStoredToken();
     setUser(null);
     setIsAuthenticated(false);
   }
@@ -89,9 +133,68 @@ export default function Providers({ children }: { children: ReactNode }) {
 
     tokenRef.current = response.token;
     authSessionVersion.current += 1;
+    storeToken(response.token);
     setUser(response.data);
     setIsAuthenticated(true);
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const operationId = ++currentAuthOperation.current;
+    let cancelled = false;
+    pendingOperations.current += 1;
+
+    async function restoreSession(): Promise<void> {
+      const storedToken = readStoredToken();
+
+      if (!storedToken) {
+        if (!cancelled && operationId === currentAuthOperation.current) {
+          clearAuthentication();
+        }
+        if (!cancelled) {
+          endOperation();
+        }
+        return;
+      }
+
+      tokenRef.current = storedToken;
+
+      try {
+        const response = await apiRequest<LaravelApiResource<SafeUser>>(
+          "/user",
+          { token: storedToken },
+        );
+
+        if (
+          !cancelled &&
+          operationId === currentAuthOperation.current &&
+          response
+        ) {
+          authSessionVersion.current += 1;
+          setUser(response.data);
+          setIsAuthenticated(true);
+        }
+      } catch {
+        if (!cancelled && operationId === currentAuthOperation.current) {
+          clearAuthentication();
+        }
+      } finally {
+        if (!cancelled) {
+          endOperation();
+        }
+      }
+    }
+
+    void restoreSession();
+
+    return () => {
+      cancelled = true;
+      pendingOperations.current = Math.max(0, pendingOperations.current - 1);
+    };
+  }, []);
 
   const authenticatedRequest = useCallback(
     async <T,>(
