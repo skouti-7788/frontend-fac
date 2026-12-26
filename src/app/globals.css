@@ -1831,6 +1831,18 @@ h1 {
   font-size: 11px;
 }
 
+.pwa-install-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cfe1d5;
+  border-radius: 6px;
+  background: #edf5ef;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+}
+
 html[dir="rtl"] .sidebar {
   right: 0;
   left: auto;

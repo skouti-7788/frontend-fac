@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { LanguageSelector, useLanguage } from "@/lib/i18n";
 import { useProductCatalog } from "./use-product-catalog";
+import PwaInstallButton from "./pwa-install";
 
 type IconName = "home" | "receipt" | "box" | "plus" | "printer" | "trash" | "search" | "close" | "edit";
 
@@ -111,6 +112,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span className="breadcrumb">{t("common.management")} <span>/</span> {activeLabel}</span>
           <span className="topbar-actions">
             <LanguageSelector />
+            <PwaInstallButton />
             <span className="local-badge"><span className="status-dot" /> {t("nav.accountCatalogue")}</span>
           </span>
         </header>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, ApiNetworkError } from "@/lib/api/client";
 import { useAuth } from "@/app/providers";
 import { LanguageSelector, useLanguage } from "@/lib/i18n";
+import PwaInstallButton from "../pwa-install";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -117,7 +118,10 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-4 flex justify-end"><LanguageSelector /></div>
+        <div className="mb-4 flex justify-end gap-2">
+          <PwaInstallButton />
+          <LanguageSelector />
+        </div>
         <AtelierBrand />
         <section className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-sm sm:p-8">
           <p className="eyebrow mb-2">{t("auth.professionalSpace")}</p>
