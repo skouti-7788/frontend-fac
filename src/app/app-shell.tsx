@@ -7,7 +7,7 @@ import { LanguageSelector, useLanguage } from "@/lib/i18n";
 import { useProductCatalog } from "./use-product-catalog";
 import PwaInstallButton from "./pwa-install";
 
-type IconName = "home" | "receipt" | "box" | "plus" | "printer" | "trash" | "search" | "close" | "edit";
+type IconName = "home" | "receipt" | "box" | "plus" | "printer" | "trash" | "search" | "close" | "edit" | "camera";
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const shared = {
@@ -45,6 +45,9 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   }
   if (name === "edit") {
     return <svg {...shared}><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></svg>;
+  }
+  if (name === "camera") {
+    return <svg {...shared}><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9H2V9a2 2 0 0 1 2-2Z" /><circle cx="12" cy="13" r="3" /></svg>;
   }
   return <svg {...shared}><path d="M5 3h11l4 4v14H5z" /><path d="M8 3v6h8V3M8 21v-7h8v7M8 12h.01" /></svg>;
 }

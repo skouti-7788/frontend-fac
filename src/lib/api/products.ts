@@ -65,6 +65,14 @@ export function createProductService(request: AuthenticatedApiRequest) {
       return unwrapResource(response);
     },
 
+    async getProductByBarcode(barcode: string): Promise<ProductDto> {
+      const response = await request<LaravelApiResource<ProductDto>>(
+        `/products/by-barcode/${encodeURIComponent(barcode)}`,
+      );
+
+      return unwrapResource(response);
+    },
+
     async createProduct(payload: ProductPayload): Promise<ProductDto> {
       const response = await request<LaravelApiResource<ProductDto>>(
         "/products",

@@ -32,6 +32,31 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!**/.env.example
+
+# private keys and certificates
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+
+# database dumps and local databases
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# credential files
+auth.json
+credentials*.json
+service-account*.json
+*token*.json
+*secret*.json
 
 # vercel
 .vercel

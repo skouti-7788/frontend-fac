@@ -22,6 +22,7 @@ import {
   type ProductDraft,
 } from "@/lib/invoice";
 import { useLanguage } from "@/lib/i18n";
+import { isValidBarcode, normalizeBarcode as normalizeBarcodeValue } from "@/lib/barcode";
 
 type ProductCatalogContextValue = {
   products: ProductDto[];
@@ -82,6 +83,12 @@ export function getProductErrorMessage(
         : t("product.deleted");
     }
     if (error.status === 422) {
+      if (error.errors?.barcode?.length) {
+        const barcodeMessage = error.errors.barcode.join(" ");
+        return /EAN|UPC|valide|valid/i.test(barcodeMessage)
+          ? t("product.barcodeFormat")
+          : t("product.barcodeExists");
+      }
       if (error.errors?.reference?.length) {
         return t("product.referenceInvalid");
       }
@@ -185,6 +192,20 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
     if (!/^\d+(?:\.\d{1,2})?$/.test(priceValue) || !Number.isFinite(price) || price < 0) {
       throw new ProductValidationError(t("product.priceFormat"));
     }
+    const normalizedBarcode = normalizeBarcodeValue(barcode);
+    if (normalizedBarcode && !isValidBarcode(normalizedBarcode)) {
+      throw new ProductValidationError(t("product.barcodeFormat"));
+    }
+    if (
+      normalizedBarcode &&
+      products.some(
+        (product) =>
+          product.id !== editingProductId &&
+          normalizeBarcodeValue(product.barcode ?? "") === normalizedBarcode,
+      )
+    ) {
+      throw new ProductValidationError(t("product.barcodeExists"));
+    }
 
     const payload: ProductPayload = {
       reference,
@@ -192,7 +213,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       wholesale_price: priceValue,
       brand: brand || null,
       category: category || null,
-      barcode: barcode || null,
+      barcode: normalizedBarcode || null,
     };
 
     setActionError("");

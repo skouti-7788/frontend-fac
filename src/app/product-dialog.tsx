@@ -10,6 +10,8 @@ import {
 } from "./use-product-catalog";
 import { Icon } from "./app-shell";
 import { useLanguage } from "@/lib/i18n";
+import BarcodeScanner from "./barcode-scanner";
+import { isValidBarcode, normalizeBarcode } from "@/lib/barcode";
 
 function emptyProductDraft(reference = ""): ProductDraft {
   return {
@@ -38,12 +40,14 @@ function draftFromProduct(product: ProductDto): ProductDraft {
 export default function ProductDialog({
   product,
   initialReference = "",
+  initialBarcode = "",
   isNewInvoiceProduct = false,
   onClose,
   onSaved,
 }: {
   product?: ProductDto;
   initialReference?: string;
+  initialBarcode?: string;
   isNewInvoiceProduct?: boolean;
   onClose: () => void;
   onSaved: (product: ProductDto) => void;
@@ -51,11 +55,28 @@ export default function ProductDialog({
   const { t } = useLanguage();
   const { saveProduct } = useProductCatalog();
   const [draft, setDraft] = useState<ProductDraft>(() =>
-    product ? draftFromProduct(product) : emptyProductDraft(initialReference),
+    product
+      ? draftFromProduct(product)
+      : { ...emptyProductDraft(initialReference), barcode: initialBarcode },
   );
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const isEditing = product !== undefined;
+
+  function handleBarcodeDetected(rawBarcode: string) {
+    const barcode = normalizeBarcode(rawBarcode);
+
+    setScannerOpen(false);
+
+    if (!isValidBarcode(barcode)) {
+      setError(t("scanner.invalidBarcode"));
+      return;
+    }
+
+    setError("");
+    setDraft((current) => ({ ...current, barcode }));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +98,7 @@ export default function ProductDialog({
   }
 
   return (
+    <>
     <div
       className="dialog-backdrop"
       onMouseDown={(event) => {
@@ -175,16 +197,32 @@ export default function ProductDialog({
           </label>
           <details className="optional-fields">
             <summary>{t("dialog.optionalBarcode")}</summary>
-            <div className="form-row optional-row">
-              <label>
+            <div className="barcode-field-row optional-row">
+              <label className="barcode-field">
                 {t("dialog.barcode")}
                 <input
                   maxLength={100}
                   value={draft.barcode}
-                  onChange={(event) => setDraft({ ...draft, barcode: event.target.value })}
+                  onChange={(event) => {
+                    setError("");
+                    setDraft({ ...draft, barcode: event.target.value });
+                  }}
                   placeholder={t("dialog.barcode")}
                 />
               </label>
+              <button
+                className="icon-button barcode-scan-button"
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setScannerOpen(true);
+                }}
+                disabled={isSubmitting}
+                aria-label={t("scanner.title")}
+                title={t("scanner.title")}
+              >
+                <Icon name="camera" size={18} />
+              </button>
             </div>
           </details>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -210,5 +248,11 @@ export default function ProductDialog({
         </form>
       </section>
     </div>
+    <BarcodeScanner
+      open={scannerOpen}
+      onClose={() => setScannerOpen(false)}
+      onDetected={handleBarcodeDetected}
+    />
+    </>
   );
 }

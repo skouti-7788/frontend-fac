@@ -12,17 +12,24 @@ import {
   parseEntryRequests,
   type EntryRequest,
   type Product,
+  type ProductDraft,
 } from "@/lib/invoice";
 import type { ProductDto } from "@/lib/api/products";
+import { createProductService } from "@/lib/api/products";
+import { ApiError } from "@/lib/api/client";
 import { useLanguage } from "@/lib/i18n";
+import { useAuth } from "../providers";
+import BarcodeScanner from "../barcode-scanner";
 
 export default function FacturesPage() {
   const { t, locale } = useLanguage();
+  const { authenticatedRequest } = useAuth();
   const {
     products,
     loading: catalogLoading,
     error: catalogError,
     retry,
+    saveProduct,
   } = useProductCatalog();
   const {
     lines,
@@ -36,6 +43,12 @@ export default function FacturesPage() {
     startNewInvoice,
   } = useInvoiceDraft();
   const [pendingRequest, setPendingRequest] = useState<EntryRequest | null>(null);
+  const [pendingBarcode, setPendingBarcode] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [unknownBarcode, setUnknownBarcode] = useState("");
+  const [unknownDialogOpen, setUnknownDialogOpen] = useState(false);
+  const [selectedLinkProductId, setSelectedLinkProductId] = useState("");
+  const [linkingBarcode, setLinkingBarcode] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const pendingRequests = useRef<EntryRequest[]>([]);
@@ -111,6 +124,91 @@ export default function FacturesPage() {
     processEntries(result.requests, products);
   }
 
+  async function handleBarcodeDetected(barcode: string) {
+    setScannerOpen(false);
+    setNotice("");
+    setEntryError("");
+
+    if (catalogLoading || catalogError) {
+      setEntryError(t("invoice.catalogLoadRequired"));
+      return;
+    }
+
+    try {
+      const productService = createProductService(authenticatedRequest);
+      const product = await productService.getProductByBarcode(barcode);
+      addInvoiceLine(toInvoiceProduct(product), 1);
+      setNotice(t("invoice.scannedAdded", { reference: product.reference }));
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 404) {
+        setUnknownBarcode(barcode);
+        setSelectedLinkProductId("");
+        setUnknownDialogOpen(true);
+        return;
+      }
+
+      setEntryError(
+        requestError instanceof ApiError && requestError.status === 422
+          ? t("scanner.invalidBarcode")
+          : t("scanner.lookupFailed"),
+      );
+    }
+  }
+
+  function openScanner() {
+    if (catalogLoading || catalogError) {
+      setEntryError(t("invoice.catalogLoadRequired"));
+      return;
+    }
+    setEntryError("");
+    setNotice("");
+    setScannerOpen(true);
+  }
+
+  async function handleLinkBarcode() {
+    if (linkingBarcode || !selectedLinkProductId) return;
+
+    const product = products.find(
+      (item) => item.id === Number(selectedLinkProductId),
+    );
+    if (!product) return;
+
+    const draft: ProductDraft = {
+      reference: product.reference,
+      name: product.name,
+      brand: product.brand ?? "",
+      category: product.category ?? "",
+      wholesalePrice: product.wholesale_price,
+      barcode: unknownBarcode,
+      qrCode: "",
+    };
+
+    setLinkingBarcode(true);
+    setEntryError("");
+    try {
+      const updatedProduct = await saveProduct(draft, product.id);
+      setUnknownDialogOpen(false);
+      setUnknownBarcode("");
+      addInvoiceLine(toInvoiceProduct(updatedProduct), 1);
+      setNotice(t("invoice.barcodeLinked", { reference: updatedProduct.reference }));
+    } catch (requestError) {
+      setEntryError(
+        requestError instanceof Error
+          ? requestError.message
+          : t("scanner.linkFailed"),
+      );
+    } finally {
+      setLinkingBarcode(false);
+    }
+  }
+
+  function openCreateForBarcode() {
+    setUnknownDialogOpen(false);
+    setPendingRequest(null);
+    setPendingBarcode(unknownBarcode);
+    setDialogOpen(true);
+  }
+
   function closeProductDialog() {
     if (pendingRequests.current.length > 0) {
       setEntryText(
@@ -122,10 +220,20 @@ export default function FacturesPage() {
     }
     setDialogOpen(false);
     setPendingRequest(null);
+    setPendingBarcode("");
+    setUnknownBarcode("");
   }
 
   function handleProductSaved(product: ProductDto) {
     setDialogOpen(false);
+
+    if (pendingBarcode) {
+      addInvoiceLine(toInvoiceProduct(product), 1);
+      setPendingBarcode("");
+      setUnknownBarcode("");
+      setNotice(t("invoice.savedAddedNotice", { reference: product.reference }));
+      return;
+    }
 
     if (!pendingRequest) {
       setNotice(t("invoice.savedNotice", { reference: product.reference }));
@@ -210,6 +318,15 @@ export default function FacturesPage() {
                 placeholder={"50 R676\n40 D-15"}
                 aria-describedby={entryError ? "entry-error" : "entry-hint"}
               />
+              <button
+                className="button button-secondary entry-scanner-button"
+                type="button"
+                onClick={openScanner}
+                disabled={catalogLoading || Boolean(catalogError)}
+              >
+                <Icon name="camera" size={18} />
+                {t("invoice.scan")}
+              </button>
               <button
                 className="button button-primary entry-button"
                 type="submit"
@@ -381,11 +498,86 @@ export default function FacturesPage() {
         <ProductDialog
           key={pendingRequest?.reference ?? "invoice-product"}
           initialReference={pendingRequest?.reference ?? ""}
-          isNewInvoiceProduct={pendingRequest !== null}
+          initialBarcode={pendingBarcode}
+          isNewInvoiceProduct={pendingRequest !== null || pendingBarcode !== ""}
           onClose={closeProductDialog}
           onSaved={handleProductSaved}
         />
       )}
+
+      {unknownDialogOpen && (
+        <div className="dialog-backdrop">
+          <section
+            className="barcode-link-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="barcode-link-title"
+          >
+            <div className="dialog-heading">
+              <div>
+                <span className="eyebrow">{t("scanner.unknownEyebrow")}</span>
+                <h2 id="barcode-link-title">{t("scanner.unknownTitle")}</h2>
+                <p>{t("scanner.unknownText", { barcode: unknownBarcode })}</p>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                onClick={() => {
+                  setUnknownDialogOpen(false);
+                  setUnknownBarcode("");
+                }}
+                aria-label={t("common.close")}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            <div className="barcode-link-actions">
+              <label>
+                {t("scanner.selectProduct")}
+                <select
+                  value={selectedLinkProductId}
+                  onChange={(event) => setSelectedLinkProductId(event.target.value)}
+                  disabled={linkingBarcode}
+                >
+                  <option value="">—</option>
+                  {products.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.reference} · {product.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => void handleLinkBarcode()}
+                disabled={!selectedLinkProductId || linkingBarcode}
+              >
+                {linkingBarcode ? t("scanner.linking") : t("scanner.link")}
+              </button>
+            </div>
+
+            <div className="barcode-link-create">
+              <p>{t("scanner.orCreate")}</p>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={openCreateForBarcode}
+              >
+                <Icon name="plus" size={17} />
+                {t("scanner.createProduct")}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      <BarcodeScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(barcode) => void handleBarcodeDetected(barcode)}
+      />
     </>
   );
 }

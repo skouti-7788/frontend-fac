@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        RateLimiter::for('login', function (Request $request): array {
+            $email = $request->input('email');
+            $email = is_string($email) ? Str::lower(trim($email)) : '';
+            $ipAddress = $request->ip();
+
+            return [
+                Limit::perMinute(5)->by('login:'.hash('sha256', $email.'|'.$ipAddress)),
+                Limit::perMinute(30)->by('login-ip:'.$ipAddress),
+            ];
+        });
+
+        RateLimiter::for('register', fn (Request $request): Limit => Limit::perHour(5)
+            ->by('register-ip:'.$request->ip()));
+    }
+}
